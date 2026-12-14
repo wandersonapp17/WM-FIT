@@ -11,3 +11,7 @@ alter table public.wmfit_push enable row level security;
 drop policy if exists "wmfit own push" on public.wmfit_push;
 create policy "wmfit own push" on public.wmfit_push for all to authenticated
   using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Permissões (projetos novos do Supabase não liberam tabelas automaticamente)
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete on public.wmfit_push to authenticated, service_role;

@@ -20,3 +20,8 @@ create policy "wmfit own backup" on public.wmfit_backup for all to authenticated
   using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "wmfit own photos" on public.wmfit_photos for all to authenticated
   using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Permissões (projetos novos do Supabase não liberam tabelas automaticamente)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.wmfit_backup to authenticated;
+grant select, insert, update, delete on public.wmfit_photos to authenticated;
