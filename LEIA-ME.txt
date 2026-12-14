@@ -1,0 +1,40 @@
+WM FIT v2 — treino, alimentação, cardio e evolução
+
+Arquivos:
+- index.html: aplicativo completo.
+- manifest.json: configuração instalável (PWA).
+- sw.js: cache para uso offline.
+- logo.webp: imagem da animação de abertura.
+- icon-192.png / icon-512.png / icon.svg: ícones do app.
+- supabase-setup.sql: tabelas da sincronização (rodar uma vez no Supabase).
+
+Como instalar no celular (Android):
+1. Publique todos os arquivos em um endereço HTTPS (GitHub Pages, Cloudflare Pages ou Netlify Drop).
+2. Abra o endereço no Chrome > menu ⋮ > Instalar app / Adicionar à tela inicial.
+Para só testar: abra index.html no navegador do computador.
+
+O que tem:
+- Ficha segunda a sexta (editável): séries, reps, descanso, vídeo de demonstração.
+- Carga e reps por série, com a última carga sugerida e aviso de recorde.
+- Cronômetro de descanso automático ao concluir cada série (som + vibração).
+- Alimentação: metas editáveis de kcal/proteína/carbo/gordura, por refeição.
+- Cardio: esteira, bicicleta, elíptico, caminhada, corrida (tempo, km, velocidade, ritmo).
+- Evolução: peso, cintura, peito, braço, coxa (gráficos), fotos com comparação antes/agora.
+- Histórico semana a semana e evolução de carga por exercício.
+
+Importante:
+- Os dados ficam só neste aparelho/navegador. Exporte backup (Ajustes) com frequência — ele inclui as fotos.
+- Dados da versão anterior (medidas, alimentação e treinos concluídos) são migrados automaticamente; cargas antigas não.
+- Os botões de vídeo abrem uma busca no YouTube, não um vídeo único validado.
+- As metas de calorias/macros são referência inicial; ajuste com um nutricionista.
+- O app não substitui orientação de profissional de educação física.
+
+SINCRONIZAÇÃO (Supabase) — Ajustes > Sincronização
+1. Crie um projeto grátis em supabase.com.
+2. SQL Editor: cole o conteúdo de supabase-setup.sql e clique em Run.
+3. Authentication > Providers > Email: desligue "Confirm email" (ou confirme pelo e-mail).
+4. Project Settings > API: copie a Project URL e a chave "anon public".
+5. No app: cole URL e chave, informe e-mail e senha, toque em "Criar conta". Nos outros aparelhos, use "Entrar".
+Como funciona: envia sozinho ~4 s depois de cada registro, ao abrir e ao voltar para o app. Os dados só são visíveis para a sua conta (regra de segurança por usuário).
+Se dois aparelhos mudarem ao mesmo tempo, o app junta os registros (treinos, refeições, cardio, medidas). Uma refeição apagada num aparelho pode reaparecer nesse caso.
+Fotos são sincronizadas à parte (exclusões também). O plano grátis do Supabase pausa projetos sem uso por 7 dias; abra o app de vez em quando ou use o botão de restaurar no painel.
