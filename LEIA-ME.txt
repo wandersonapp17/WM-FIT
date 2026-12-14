@@ -38,3 +38,40 @@ SINCRONIZAÇÃO (Supabase) — Ajustes > Sincronização
 Como funciona: envia sozinho ~4 s depois de cada registro, ao abrir e ao voltar para o app. Os dados só são visíveis para a sua conta (regra de segurança por usuário).
 Se dois aparelhos mudarem ao mesmo tempo, o app junta os registros (treinos, refeições, cardio, medidas). Uma refeição apagada num aparelho pode reaparecer nesse caso.
 Fotos são sincronizadas à parte (exclusões também). O plano grátis do Supabase pausa projetos sem uso por 7 dias; abra o app de vez em quando ou use o botão de restaurar no painel.
+
+PROGRESSÃO DE CARGA
+- Cada exercício mostra a sugestão da próxima carga com base na última vez: sobe quando você bate o topo das repetições em todas as séries (+1 kg abaixo de 20 kg, +2,5 kg até 60 kg, +5 kg acima), mantém quando falta repetição e reduz ~5% se ficar abaixo do mínimo.
+- "Aplicar" preenche as cargas das séries; você sempre pode mudar na mão.
+- Semana de descarga: botão na aba Treino (cargas sugeridas a 90%). Depois de 6 semanas seguidas com 3+ treinos, o Início sugere ativar.
+- Evolução > Cargas: gráfico de maior carga ou 1RM estimado (Epley) e tabela de recordes.
+As regras são uma referência simples; ajuste conforme seu corpo e a orientação do seu profissional.
+
+BANCO DE ALIMENTOS (TACO oficial)
+- Alimentação > Adicionar alimento: busque (sem precisar de acento), escolha, digite a quantidade em gramas ou toque numa medida. Calorias e macros são calculados na hora.
+- Fonte: Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição ampliada e revisada, tabela 1, por 100 g de parte comestível. São 591 alimentos com dados (6 linhas da tabela não trazem valores e ficaram de fora, entre elas leite de vaca integral e UHT).
+- Alimentos que não estão na TACO (whey, creatina, produtos de marca): use "Cadastrar alimento meu" e eles aparecem primeiro na busca.
+- Estrela na refeição: salva a refeição do dia para repetir com um toque. Tudo sincroniza pelo Supabase.
+
+RELATÓRIO SEMANAL (Evolução > Relatório, ou botão no Início)
+- Resume a semana: treinos, volume (com variação sobre a semana anterior), cardio, peso, séries por grupo muscular, recordes, exercícios sem progresso e dieta.
+- A análise usa regras simples (por exemplo: menos de 8 séries por grupo, proteína abaixo de 90% da meta, volume que sobe mais de 25%) e termina com o foco da próxima semana.
+- Use as setas para ver semanas anteriores e "Copiar relatório" para colar no chat e pedir uma análise mais detalhada.
+
+LEMBRETES COM O APP FECHADO (Ajustes > Lembretes)
+Avisos de: treino do dia (só se ainda não concluiu), pesagem (não avisa se já se pesou nos últimos 6 dias), fotos de evolução (a cada 2 semanas) e relatório semanal. Os horários e dias são editáveis no app.
+Como funciona: um agendador do Supabase roda uma função a cada 5 minutos, confere o horário no seu fuso e envia a notificação push. Por isso funciona mesmo com o app fechado.
+Configuração (uma vez só, passo a passo também dentro do app, em Ajustes > Lembretes > Configuração no Supabase):
+1. Rode o SQL de supabase-lembretes.sql.
+2. Database > Extensions: ligue pg_cron e pg_net.
+3. Edge Functions > Deploy a new function > Via Editor: nome wmfit-push, cole o conteúdo de supabase/functions/wmfit-push/index.ts, faça o Deploy e desligue "Verify JWT" nas configurações da função.
+4. Edge Functions > Secrets: VAPID_PUBLIC (a chave pública mostrada no app), VAPID_PRIVATE (arquivo WM-FIT-chave-privada.txt, que NÃO faz parte deste pacote), VAPID_SUBJECT (mailto:seu e-mail) e CRON_SECRET (mostrado no app).
+5. Rode o SQL do agendador (bloco 3 no app, já com o endereço do seu projeto).
+6. No app: Ativar notificações e Enviar notificação de teste.
+Requisitos: app instalado/aberto em HTTPS e sincronização ligada. No iPhone, só funciona com o app adicionado à tela inicial (iOS 16.4+). No Android, permita notificações para o Chrome.
+
+VIBRAÇÃO, AVISO EM SEGUNDO PLANO E CONCLUSÃO DO TREINO
+- Ajustes > Cronômetro > Vibração: Desligada / Fraca / Média / Forte (padrão: Forte, padrão longo e repetido). O site só escolhe o padrão; a força real do motor é do aparelho. iPhone não vibra pela web.
+- "Avisar com o app em segundo plano": ao terminar o descanso com a tela apagada ou em outro app, o WM FIT mostra a notificação "Descanso finalizado" com vibração. Precisa do app instalado em HTTPS e da permissão de notificações (o app oferece um botão "Ativar" na aba Treino). Funciona para descansos de até uns 5 minutos; depois disso o Android pode encerrar o processo. Não precisa de Supabase.
+- Se não vibrar em segundo plano no Android: Configurações > Apps > (Chrome ou WM FIT) > Notificações e confira se a vibração está ativa no canal das notificações. Há um botão "Testar som e vibração" nos Ajustes.
+- Ao concluir o treino aparece uma tela de celebração (animação, confete, contagem de séries/volume/minutos, recordes e sequência) com o botão "Ver resumo do treino". O resumo também abre pelo card "Treino concluído" e tocando num treino em Evolução > Semanas. Tem séries por exercício, recordes, exercícios não feitos, comparação de volume com o último treino igual e "Copiar resumo".
+- Supabase: a URL pode ser colada com "/rest/v1/" no final que o app corrige sozinho. Use a chave "anon public" (nunca a "service_role").
