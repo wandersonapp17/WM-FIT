@@ -790,7 +790,7 @@ const AI={
   log(){try{return JSON.parse(localStorage.getItem('wmfit_chat'))||[]}catch(e){return[]}},
   putLog(a){try{localStorage.setItem('wmfit_chat',JSON.stringify(a.slice(-24)))}catch(e){}},
   can(){return !window.__NOSYNC},busy:false,
-  err(j,st){const m=(j&&j.error&&j.error.message)||('Erro '+st);const e=new Error(/API key not valid|API_KEY_INVALID/i.test(m)?'Chave inválida. Copie a chave inteira no Google AI Studio.':st===429?'Limite gratuito atingido. Espere alguns minutos e tente de novo.':st===403?'Chave sem permissão para esse modelo: '+m:m);e.status=st;return e},
+  err(j,st){const m=(j&&j.error&&j.error.message)||('Erro '+st);const e=new Error(/API key not valid|API_KEY_INVALID/i.test(m)?'Chave inválida. Copie a chave inteira no Google AI Studio.':st===429?'Limite gratuito atingido. Espere alguns minutos e tente de novo.':st>=500?'O Google está com muita demanda agora. Tente de novo em alguns instantes.':st===403?'Chave sem permissão para esse modelo: '+m:m);e.status=st;return e},
   async call(url,key,body,signal){const r=await fetch(url,{method:body?'POST':'GET',headers:Object.assign({'x-goog-api-key':key},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined,signal});const j=await r.json().catch(()=>({}));if(!r.ok)throw this.err(j,r.status);return j},
   async models(key){
     const j=await this.call('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',key);
@@ -814,11 +814,17 @@ const AI={
     const contents=log.slice(-12).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]}));
     const body={systemInstruction:{parts:[{text:COACH_SYS+coachContext()}]},contents,generationConfig:{temperature:.6,maxOutputTokens:1500}};
     let reply='',lastErr=null;const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),60000);
-    for(const m of(c.models&&c.models.length?c.models:['gemini-flash-latest'])){
-      try{const j=await this.call('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',c.key,body,ctl.signal);
-        reply=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();
-        if(!reply)throw new Error('A IA não devolveu resposta (conteúdo bloqueado ou vazio). Reformule a pergunta.');lastErr=null;break}
-      catch(e){lastErr=e;if(!(e.status===429||e.status===404||e.status===403))break}}
+    const cands=[...(c.models||[]),'gemini-flash-latest','gemini-flash-lite-latest'].filter((x,k,a)=>x&&a.indexOf(x)===k),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+    outer:for(const m of cands){
+      for(let k=0;k<2;k++){
+        try{const j=await this.call('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',c.key,body,ctl.signal);
+          reply=((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('').trim();
+          if(!reply)throw new Error('A IA não devolveu resposta (conteúdo bloqueado ou vazio). Reformule a pergunta.');lastErr=null;break outer}
+        catch(e){lastErr=e;const st=e.status;
+          if(e.name==='AbortError'||e.name==='TypeError'||!st)break outer;
+          if(st>=500&&k===0){await sleep(1800);continue}
+          if(st===429||st===404||st===403||st>=500)break;
+          break outer}}}
     clearTimeout(to);this.busy=false;
     const l2=this.log();l2.push(lastErr?{r:'e',t:lastErr.name==='AbortError'?'Demorou demais. Tente de novo.':lastErr.name==='TypeError'?'Sem conexão com o Google (ou o navegador bloqueou).':lastErr.message}:{r:'a',t:reply});this.putLog(l2);if(lastErr)coachChat(true);else startReveal(l2.length-1)}
 };
@@ -826,7 +832,7 @@ function md(t){let h=esc(t).replace(/^#{1,4}[ \t]*(.*)$/gm,'<b>$1</b>').replace(
 function chatNode(m,i){
   const r=document.createElement('div');r.className='mrow '+(m.r==='u'?'u':'a');
   const full=m.r==='a'?md(rvText(m,i)):esc(m.t);
-  r.innerHTML=(m.r==='u'?'':'<img class="mav" alt="" src="'+PERS_IMG+'">')+'<div class="cm '+(m.r==='u'?'u':'a')+(m.r==='e'?' er':'')+'">'+full+'</div>';return r}
+  r.innerHTML=(m.r==='u'?'':'<img class="mav" alt="" src="'+PERS_IMG+'">')+'<div class="cm '+(m.r==='u'?'u':'a')+(m.r==='e'?' er':'')+'">'+full+(m.r==='e'?'<div class="go"><button class="btn sm" onclick="retryLast()">Tentar de novo</button></div>':'')+'</div>';return r}
 function rvText(m,i){return AI.rv&&AI.rv.i===i?m.t.slice(0,AI.rv.n):m.t}
 function paintChat(el){
   const l=AI.log(),sig=l.length?l[0].t:'';
@@ -892,6 +898,7 @@ function fabKey(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('
 function fabSubmit(e){if(e)e.preventDefault();const q=$('#fabQ'),t=q.value.trim();if(!t||AI.busy||q.disabled)return;q.value='';fabGrow();AI.send(t)}
 function fabAsk(i){if(AI.busy)return;AI.send(window.__FQ[i])}
 function fabClear(){AI.putLog([]);AI.rv=null;coachChat(true);toast('Conversa limpa')}
+function retryLast(){if(AI.busy)return;const l=AI.log();if(!l.length||l[l.length-1].r!=='e')return;l.pop();let t='';if(l.length&&l[l.length-1].r==='u')t=l.pop().t;AI.putLog(l);if(!t){coachChat(true);return}AI.send(t)}
 function coachAsk(q){const i=$('#coachQ');const t=q||(i&&i.value)||'';if(i)i.value='';AI.send(t)}
 function coachClear(){AI.putLog([]);coachChat()}
 function copyCoach(){const t=COACH_SYS+coachContext()+'\n\nPERGUNTA: ';try{navigator.clipboard.writeText(t).then(()=>toast('Copiado. Cole no chat de uma IA e escreva sua pergunta no final'),()=>toast('Não foi possível copiar'))}catch(e){toast('Não foi possível copiar')}}
